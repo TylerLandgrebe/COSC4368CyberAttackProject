@@ -1,0 +1,9 @@
+split,feature_set,max_depth,macro_f1,attacks_typed_correctly,attacks_detected,attack_rows,attack_predictions,recall,benign_flagged,benign_rows
+original,without_ids,6,0.30601435802086563,30,52,60,174,0.8666666666666667,122,1440
+original,url_structure,8,0.3503299625801397,34,51,60,118,0.85,67,1440
+original,ipv4,8,0.34345532470942775,33,51,60,123,0.85,72,1440
+original,url_and_ipv4,8,0.36308037138207916,33,50,60,119,0.8333333333333334,69,1440
+chronological,without_ids,8,0.3072275848773126,25,37,50,106,0.74,69,1225
+chronological,url_structure,8,0.29326754235571617,22,38,50,105,0.76,67,1225
+chronological,ipv4,8,0.31270907216759103,25,37,50,101,0.74,64,1225
+chronological,url_and_ipv4,8,0.29535950299108193,23,38,50,95,0.76,57,1225

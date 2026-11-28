@@ -127,3 +127,16 @@ python -m pip install xgboost==3.4.1
 python src/compare_boosting.py --cuda
 python src/publish_results.py --include-boosting
 ```
+
+## CUDA URL and IPv4 ablation
+
+The matched XGBoost comparison uses four feature sets: without IDs, URL structure, coarse IPv4 features, and both. URL structure uses host kind and depth, path depth, and the final segment's character shape. It discards literal host and path values, query contents, and fragments. IPv4 features use the first octet and address scope for each endpoint. Encoding and class weights are fit on training. Validation selects the direct classifier depth by macro-F1 and the gate depth and threshold by recall at each false-alarm budget.
+
+On the original 1,500-row holdout, the combined features increased direct macro-F1 from 0.306 to 0.363 and reduced benign false alarms from 122 to 69. On the later 1,275 development rows, IPv4 alone increased macro-F1 from 0.307 to 0.313, with 25/50 exact attack types in both cases and false alarms falling from 69 to 64. At the gate's 5% validation setting, IPv4 caught 53/60 versus 50/60 on the original holdout and 34/50 versus 37/50 on the later rows. The original holdout was reused, and both evaluations draw from the same dataset.
+
+The aggregate [direct test results](results/feature_ablation_cuda/direct_test.csv), [gate test results](results/feature_ablation_cuda/gate_test.csv), and [feature cardinality audit](results/feature_ablation_cuda/cardinality.csv) are included. With the source CSV and prepared splits in place, run this in the existing CUDA environment to regenerate the experiment under `data/processed/feature_ablation_cuda/`. With the prior CUDA training artifacts available locally, run the verifier to check baseline reproduction and validation selection.
+
+```bash
+python src/feature_ablation.py
+python src/verify_feature_ablation.py
+```
