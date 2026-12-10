@@ -72,15 +72,107 @@ Intrusion Detection and Attack Classification}
 \begin{abstract}
 % summarize the problem, approach, and key results.
 % max 300 words.
+Intrusion detection systems must identify a small number of attacks within large amounts of benign network traffic while determining the type of attack that occurred. This study examines both detection and attack-type classification using the Kaggle Cybersecurity Threat Detection dataset, which contains 10,000 network records, with attacks accounting for 4\% of the data across nine attack types. We compare a majority-class baseline, logistic regression, an RBF support vector machine, random forest, and XGBoost using stratified data splits, training-only preprocessing, and class weighting. Due to class imbalance, model performance is evaluated using macro-F1, balanced accuracy, attack recall, and false-alarm rate rather than accuracy alone. Among the ten-class models, XGBoost achieved the highest macro-F1 score of 0.306, compared to 0.245 for random forest, correctly classifying the attack type of 30 of 60 test attacks but producing more false alarms (122 versus 77). Separating detection into a binary classification task improved performance. Using a threshold selected to meet a 5\% validation false-alarm limit, XGBoost detected 50 of 60 attacks (83.3\% recall) with a 3.19\% test false-alarm rate. A two-stage approach correctly identified the attack type for 26 of 60 attacks. Adding engineered URL and IPv4 features increased holdout macro-F1 to 0.363, but this improvement did not carry over to a chronological split, where detection recall dropped to 74\%. Removing URL and user-agent features also reduced detection to 33 of 60 attacks. These results suggest that separating detection from attack-type classification and adjusting decision thresholds improve attack detection while controlling false alarms. However, accurately classifying rare attack types and maintaining performance on future network traffic remain challenges.
 \end{abstract}
 
 \section{Introduction}
 % describe the problem, why it is important,
 % research objectives, and overview of results.
+Organizations collect large amounts of network traffic data, but only a small
+portion of this traffic is malicious. The purpose of an intrusion detection
+system is to identify these attacks while keeping false alarms to a minimum.
+Missing an attack can result in a security breach, while too many false alarms
+can cause analysts to overlook legitimate threats. Identifying the type of
+attack is equally important because different attacks require different
+responses. For example, responding to repeated unauthorized login attempts
+requires a different approach than addressing a SQL injection vulnerability.
+An effective intrusion detection system should therefore be able to detect
+attacks and determine their type.
+
+Machine learning provides a way to automate this process, but class imbalance
+makes the problem more difficult. In our dataset, 96\% of network records are
+benign, and some attack types have very few examples. As a result, accuracy
+alone is not a reliable measure of model performance. A classifier that
+predicts every record as benign would achieve 96\% accuracy without detecting
+a single attack. Instead, we evaluate models based on their ability to detect
+attacks, limit false alarms, and correctly classify individual attack types.
+
+This project focuses on three main objectives. The first is to compare the
+performance of logistic regression, an RBF support vector machine, random
+forest, and XGBoost when detecting and classifying rare attacks. The second
+is to determine whether separating attack detection from attack-type
+classification improves performance compared to a single ten-class model.
+We also investigate how selecting a detection threshold based on a fixed
+false-alarm budget affects performance. The third objective is to examine
+the importance of different features, including raw identifiers, engineered
+URL and IPv4 features, and user-agent information, while evaluating how well
+the models generalize to later network traffic.
+
+Our results show that XGBoost performs best among the single ten-class
+models, achieving a macro-F1 score of 0.306 compared to 0.245 for random
+forest, although it produces more false alarms. Separating detection from
+classification improves attack detection. With a threshold selected using
+a 5\% validation false-alarm budget, the XGBoost detector identifies 50 of
+60 test attacks while maintaining a false-alarm rate of 3.19\%. The two-stage
+model correctly identifies the attack type for 26 of the 60 attacks. Adding
+engineered URL and IPv4 features increases holdout macro-F1 to 0.363, but
+this improvement does not hold when the data are split chronologically.
+The results also show that detection performance depends heavily on URL
+and user-agent features.
+
 
 \section{Background}
-% discuss existing cybersecurity research
-% and how our approach compares.
+
+Intrusion detection has been studied since Denning introduced an early
+model that identified unusual activity based on a user's normal
+behavior~\cite{denning1987}. Modern intrusion detection systems generally
+use two approaches: signature-based detection and anomaly-based detection.
+Signature-based methods rely on predefined rules to recognize known
+attacks, while anomaly-based methods identify unusual patterns that may
+indicate previously unseen threats. Machine learning is commonly used
+for anomaly-based detection, with models such as random
+forest~\cite{breiman2001} and XGBoost~\cite{chen2016} being popular
+choices for structured network data.
+
+Previous research has relied heavily on publicly available datasets.
+KDD Cup 99 was once a widely used benchmark, but its large number of
+duplicate records and bias toward easily classified examples led to
+the development of NSL-KDD~\cite{tavallaee2009}. More recent datasets,
+such as UNSW-NB15~\cite{moustafa2015} and
+CIC-IDS2017~\cite{sharafaldin2018}, were introduced to better represent
+modern network traffic. However, later research also identified labeling
+and feature-extraction errors in CIC-IDS2017~\cite{engelen2021}. These
+limitations raise concerns about whether the high accuracy reported
+on benchmark datasets reflects performance in real-world environments.
+
+Class imbalance is another major challenge in intrusion detection.
+Axelsson demonstrated that even a relatively low false-alarm rate can
+produce more false alarms than actual detections when attacks are
+rare~\cite{axelsson2000}. Sommer and Paxson also discussed the difficulty
+of applying machine learning to intrusion detection because of the
+cost of classification errors, the changing nature of attacks, and
+the differences between benchmark datasets and real network
+traffic~\cite{sommer2010}. Arp et al.\ identified several common problems
+in security machine learning, including data leakage, misleading feature
+correlations, and unrealistic evaluation methods~\cite{arp2022}.
+Similarly, Pendlebury et al.\ found that randomly splitting data can
+overestimate model performance compared to chronological
+splits~\cite{pendlebury2019}. Common approaches to addressing class
+imbalance include oversampling techniques such as
+SMOTE~\cite{chawla2002} and assigning greater weights to minority classes
+during training.
+
+Rather than introducing a new classification algorithm, this study
+applies existing methods while addressing these concerns. We evaluate
+performance using macro-F1, per-class recall, and false-alarm rates
+instead of relying on accuracy alone. Detection thresholds are selected
+using validation data to maintain a fixed false-alarm budget. We also
+compare a single ten-class classifier with a two-stage approach that
+separates attack detection from attack-type classification. Finally,
+we conduct feature ablation experiments involving IP addresses,
+timestamps, URLs, and user-agent strings, along with a chronological
+evaluation, to better understand model dependence on specific features
+and generalization to later network traffic.
 
 \section{Data}
 
@@ -312,7 +404,46 @@ on potentially spoofable network attributes.
 \section{Conclusion}
 %  findings, limitations, and future work.
 
-\section*{References}
+\begin{thebibliography}{99}
+\small
+
+\bibitem{denning1987}
+D.~E. Denning. An intrusion-detection model. \emph{IEEE Transactions on Software Engineering}, SE-13(2):222--232, 1987.
+
+\bibitem{breiman2001}
+L.~Breiman. Random forests. \emph{Machine Learning}, 45(1):5--32, 2001.
+
+\bibitem{chen2016}
+T.~Chen and C.~Guestrin. XGBoost: A scalable tree boosting system. In \emph{Proceedings of the 22nd ACM SIGKDD International Conference on Knowledge Discovery and Data Mining}, pages 785--794, 2016.
+
+\bibitem{tavallaee2009}
+M.~Tavallaee, E.~Bagheri, W.~Lu, and A.~A. Ghorbani. A detailed analysis of the KDD CUP 99 data set. In \emph{IEEE Symposium on Computational Intelligence for Security and Defense Applications}, 2009.
+
+\bibitem{moustafa2015}
+N.~Moustafa and J.~Slay. UNSW-NB15: A comprehensive data set for network intrusion detection systems. In \emph{Military Communications and Information Systems Conference (MilCIS)}, 2015.
+
+\bibitem{sharafaldin2018}
+I.~Sharafaldin, A.~H. Lashkari, and A.~A. Ghorbani. Toward generating a new intrusion detection dataset and intrusion traffic characterization. In \emph{Proceedings of the 4th International Conference on Information Systems Security and Privacy (ICISSP)}, 2018.
+
+\bibitem{engelen2021}
+G.~Engelen, V.~Rimmer, and W.~Joosen. Troubleshooting an intrusion detection dataset: the CICIDS2017 case study. In \emph{IEEE Security and Privacy Workshops (SPW)}, 2021.
+
+\bibitem{axelsson2000}
+S.~Axelsson. The base-rate fallacy and the difficulty of intrusion detection. \emph{ACM Transactions on Information and System Security}, 3(3):186--205, 2000.
+
+\bibitem{sommer2010}
+R.~Sommer and V.~Paxson. Outside the closed world: On using machine learning for network intrusion detection. In \emph{IEEE Symposium on Security and Privacy}, 2010.
+
+\bibitem{arp2022}
+D.~Arp et al. Dos and don'ts of machine learning in computer security. In \emph{31st USENIX Security Symposium}, 2022.
+
+\bibitem{pendlebury2019}
+F.~Pendlebury, F.~Pierazzi, R.~Jordaney, J.~Kinder, and L.~Cavallaro. TESSERACT: Eliminating experimental bias in malware classification across space and time. In \emph{28th USENIX Security Symposium}, 2019.
+
+\bibitem{chawla2002}
+N.~V. Chawla, K.~W. Bowyer, L.~O. Hall, and W.~P. Kegelmeyer. SMOTE: Synthetic minority over-sampling technique. \emph{Journal of Artificial Intelligence Research}, 16:321--357, 2002.
+
+\end{thebibliography}
 
 \end{document}
 
