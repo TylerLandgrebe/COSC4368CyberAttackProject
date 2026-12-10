@@ -85,10 +85,13 @@ Intrusion Detection and Attack Classification}
 \section{Data}
 
 \subsection{Dataset description}
+We used the Cybersecurity Threat Detection Dataset published on Kaggle\footnote{\url{https://www.kaggle.com/datasets/dhrubangtalukdar/cybersecurity-threat-detection-dataset}}. The source file contains 10,000 network-traffic records and 12 columns: timestamp, source and destination IP addresses and ports, protocol, bytes sent and received, user agent, URL, an internal-traffic indicator, a binary label, and an attack-type label. We predict attack type for the multiclass task; the benign category and nine attack categories are the ten classes. The binary experiments derive a benign-versus-attack target from the same attack-type label. The source contains 9,600 benign records (96\%) and 400 attack records (4\%). Attack counts range from 10 C2 records to 108 brute-force records. The 1,500-record holdout reported in our experiments is the 15\% test split, not the size of the full dataset.
 
 \subsection{Data preprocessing}
+We treated blank strings as missing values and excluded rows only when the selected target was missing; no rows in this dataset had a missing target. The source contained 3,232 missing URL values and no exact duplicate rows. Both label columns were removed from the predictors to prevent target leakage. We created reproducible, stratified training, validation, and test partitions of 70\%, 15\%, and 15\%, respectively, using random seed 42. Imputation, scaling, and categorical encoding were fitted on the training partition only. Numeric fields were median-imputed and standardized; missing categorical values received a dedicated category, and one-hot encoding ignored categories not seen during fitting. The main comparisons omit timestamp and IP address identifiers, which were also evaluated in a feature ablation.
 
 \subsection{Class imbalance}
+The ten-class target is strongly imbalanced: benign traffic accounts for 96\% of all records, while each individual attack type accounts for at most 1.08\%. A majority-class predictor could therefore attain 96\% accuracy while detecting no attacks. We retained the original class distribution in the stratified splits and addressed imbalance during model fitting with inverse-frequency class or sample weights for learned classifiers. We did not oversample or remove records. Accordingly, we report macro-averaged and class-sensitive metrics in addition to accuracy, and use attack recall together with benign false-alarm rate for binary detection.
 
 \section{Methods}
 
