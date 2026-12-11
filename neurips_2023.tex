@@ -49,8 +49,19 @@ Intrusion Detection and Attack Classification}
 
 \title{Machine Learning-Based Cybersecurity Threat Detection}
 
+
 \author{
-  Tyler Landgrebe \\
+  Tyler Landgrebe\thanks{
+    Author contributions:
+    Tyler Landgrebe -- data collection, preprocessing,
+    code development, discussion, and report writing (25\%);
+    Chase Beeler -- model development, training,
+    experimentation, discussion, and report writing (30\%);
+    Dexter Green -- model evaluation, experimental analysis,
+    results, discussion, and report writing (25\%);
+    Lance Lam -- background research, discussion,
+    literature review, and report writing (20\%).
+  } \\
   University of Houston \\
   \And
   Chase Beeler \\
@@ -62,8 +73,6 @@ Intrusion Detection and Attack Classification}
   Lance Lam \\
   University of Houston \\
 }
-
-
 
 \begin{document}
 
@@ -119,21 +128,29 @@ The ten-class target is strongly imbalanced: benign traffic accounts for 96\% of
 
 \subsection{Evaluation metrics}
 
-Due to the highly imbalanced distribution of the dataset, classification accuracy alone was not a reliable measure of model performance. About 96\% of the network traffic record were benign, meaning that a classifier that every record as benign could achieve 96\% accuracy without correctly detecting cyberattacks.
-
-To address this limitation, we evaluated our models using macro-averaged F1-score, balanced accuracy, precision, recall, and false alarm rate. Macro-F1 allows for equal importance to each attack category, regardless of how many there are compared to others as we had some attack types with 4-5 rows of attempts, while some other attack types like brute force and port scans had 10+ rows of attempts. Balanced accuracy measures the average recall across all classes. These metrics provide a more fair assesment of performance on minority attack classes.
-
-For binary attack detection, we foucsed on attack recall and false alarm rate to evaluate the trade-off between detecting malicious traffic and incorrectly flagging benign activity. Inference latency was also measured to assess the computational efficiency of each model for real-time network monitoring.
+Given the dataset's class imbalance, accuracy alone
+is not enough for evaluating intrusion detection
+\citep{axelsson2000}. We use macro-F1 and balanced
+accuracy to give equal importance to all classes.
+For binary detection, we emphasize attack recall,
+precision, and false alarm rate. Inference latency
+was also measured to assess computational efficiency.
 
 \subsection{Multiclass classification}
 
-The multiclass classification experiment evaluated each model's ability to disinguish benign network traffic from nine different attack categories. The original set consisted of 1,500 records, including 1,440 benign records and 60 attack records.
+Table~\ref{tab:multiclass} summarizes performance
+on the 1,500-record holdout set. The majority-class
+baseline achieved 96\% accuracy without detecting
+any attacks, while logistic regression correctly
+classified only six attacks.
 
-As shown in Table~\ref{tab:multiclass}, the majority-class baseline achieved 96\% accuracy but failed to detect any attacks. Logistic regression only classified six of the 60 attack records. These results further show why accuracy alone is not a good metric for evaluating intrusion detection systems.
-
-XGBoost achieved the highest macro-F1 score of .306 and balanced accuracy of 40.4\%, correctly classifying the attack type of 30 of the 60 malicious attacks. In contrast, random forest achieved a macro-F1 score of .245 and classified 17 attacks which is about half of XGBoost, but the cost of this was that XGBoost came with a significant amount of false alarms, increasing from 77 to 122 compared to random forest.
-
-The RBF SVM performed poorly in terms of practical usability, incorrectly flagging 852 of the 1,440 benign records Overall, XGBoost proved to have the strongest results in multiclass classification performance, even if its false alarm rate caused further investigation in binary attack detection
+XGBoost achieved the highest macro-F1 (0.306)
+and balanced accuracy (40.4\%), correctly identifying
+30 of 60 attacks compared to 17 for random forest.
+However, false alarms increased from 77 to 122.
+The RBF SVM was less practical, incorrectly
+flagging 852 benign records. These trade-offs
+motivated further investigation into binary detection.
 
 
 \begin{table}[htbp]
@@ -160,60 +177,35 @@ The RBF SVM performed poorly in terms of practical usability, incorrectly flaggi
 
 \subsection{Per-class performance}
 
-Further analysis of XGBoost revealed substantial
-differences in classification performance across
-attack categories. DDoS and port scanning achieved
-recall values of 75\%, followed by brute force at
-62.5\% and SQL injection at 60\%. These results
-suggest that attacks with more distinguishable
-traffic characteristics may be easier for the
-model to identify.
-
-However, the model achieved zero recall for command
+XGBoost achieved its highest recall for DDoS and
+port scanning (75\%), followed by brute force
+(62.5\%) and SQL injection (60\%). However, command
 injection, credential stuffing, exploit attempts,
-and command-and-control (C2) traffic. Each of these
-categories contained only two to four records in
-the holdout set, limiting the reliability of
-individual class performance estimates.
-
-The difficulty of distinguishing rare attack types
-motivated separating attack detection from attack
-classification through a two-stage approach.
+and C2 traffic achieved zero recall. These categories
+contained only two to four holdout records each,
+signifying the difficulty of classifying rare
+attack types and the uncertainty of per-class
+performance estimates.
 
 
 \subsection{Binary detection and cascade}
 
-To improve attack detection, we evaluated binary
-classifiers that distinguish malicious traffic from
-benign traffic without requiring an immediate
-prediction of the attack type. Decision thresholds
-were selected using validation false alarm budgets
-of 1\% and 5\%.
+Binary detection thresholds were selected using
+validation false alarm budgets of 1\% and 5\%,
+addressing the practical cost of false alarms
+\citep{axelsson2000}.
 
-The multiclass random forest detected 32 of the 60
-attacks while generating 77 false alarms. At the
-5\% validation budget, the binary random forest
-improved detection to 39 attacks while reducing
-false alarms to 69.
+As shown in Table~\ref{tab:binary}, at the 5\%
+validation budget, binary XGBoost detected 50 of
+60 attacks with 46 false alarms, achieving 83.3\%
+recall and a 3.19\% false alarm rate. Compared with
+the multiclass random forest, recall improved by
+30 percentage points while false alarms decreased
+by approximately 40\%.
 
-The XGBoost detector achieved stronger results,
-detecting 50 of 60 attacks with only 46 false alarms.
-This corresponds to an attack recall of 83.3\% and
-a false alarm rate of 3.19\%. Compared with the
-multiclass random forest, this represents a
-30-percentage-point improvement in attack recall.
-
-We also evaluated a two-stage cascade in which
-records flagged by the binary detector were passed
-to an attack-type classifier. At the 5\% validation
-budget, the XGBoost-based cascade correctly
-identified the attack type for 26 of the 60
-malicious records, compared with 20 for the
-random forest cascade. These results demonstrate
-that separating detection from attribution can
-improve attack discovery, although accurate
-classification of rare attack types remains
-challenging.
+The XGBoost-based cascade correctly identified
+26 attack types out of 60, compared with 20 for
+the random forest cascade. Separating detection from identification improved attack discovery, but accurate attack-type classification remained challenging.
 
 
 \begin{table}[htbp]
@@ -238,30 +230,23 @@ challenging.
 
 \subsection{Feature ablation study}
 
-We conducted feature ablation experiments to
-investigate the influence of network identifiers
-and engineered features on classification
-performance. Including raw timestamps and IP
-addresses reduced the random forest's macro-F1
-score from 0.245 to 0.243 while increasing median
-single-record inference latency from 7.1 ms to
-21.1 ms.
+Including raw timestamps and IP addresses reduced
+random forest macro-F1 from 0.245 to 0.243 while
+increasing inference latency from 7.1 to 21.1 ms.
+Additionally, 1,048 of 1,500 holdout records contained
+URLs unseen during training.
 
-An analysis of feature cardinality revealed that
-1,048 of the 1,500 original holdout records
-contained URLs that were not observed during
-training. To reduce dependence on individual
-identifiers, we evaluated structural URL features
-and IPv4 features, including path depth, address
-scope, and the first octet of IP addresses.
+As shown in Table~\ref{tab:ablation}, combining
+engineered URL and IPv4 features improved XGBoost's
+holdout macro-F1 from 0.306 to 0.363, but these
+improvements did not generalize to the chronological
+split, suggesting potential feature shortcuts
+\citep{arp2022}.
 
-Adding both feature groups increased XGBoost's
-holdout macro-F1 from 0.306 to 0.363 while reducing
-false alarms from 122 to 69. However, these
-improvements did not consistently transfer to
-the chronological evaluation, suggesting that
-the engineered features may capture patterns
-specific to the original data distribution.
+Removing URL and user-agent features reduced binary
+XGBoost detection from 50 to 33 attacks at the 5\%
+validation budget, indicating dependence on
+potentially spoofable features.
 
 We additionally evaluated the removal of URL and
 user-agent features from the binary detector.
@@ -295,36 +280,41 @@ potentially spoofable features.
 
 \subsection{Temporal generalization and limitations}
 
-To assess generalization to future network traffic,
-we performed an additional chronological evaluation.
-The chronological test partition contained 1,275
-records, including 50 malicious records and 1,225
-benign records.
+Chronological evaluation helps address temporal
+bias in security datasets \citep{pendlebury2019}.
+On the chronological split of 1,275 records,
+XGBoost's attack recall decreased from 83.3\% to
+74\%, while its false alarm rate increased from
+3.19\% to 4.98\%.
 
-At the 5\% validation false alarm budget, the
-XGBoost binary detector achieved 74\% attack recall
-on the chronological split, compared with 83.3\%
-on the original holdout. The false alarm rate
-increased from 3.19\% to 4.98\%, demonstrating
-the challenges of maintaining detection performance
-across different time periods.
-
-Several limitations should be considered when
-interpreting these results. The small number of
-samples for individual attack categories limits
-the reliability of per-class performance estimates.
-Additionally, the original holdout set was reused
-during development, preventing it from serving as
-a completely independent final evaluation.
-
-Future evaluation should incorporate an untouched
-test set, additional cybersecurity datasets, and
-behavior-based features that are less dependent
-on potentially spoofable network attributes.
-
+The limited number of rare attack samples and
+reuse of the original holdout during development
+restrict the reliability of these results.
+Future evaluation should use independent test
+sets and additional cybersecurity datasets.
 
 \section{Conclusion}
-%  findings, limitations, and future work.
+
+This study evaluated several machine learning approaches
+for detecting and classifying cyberattacks in highly
+imbalanced network traffic. XGBoost achieved the strongest
+multiclass performance, with a macro-F1 score of 0.306.
+Separating attack detection from attack-type classification
+improved detection performance, allowing the binary
+XGBoost model to identify 83.3\% of attacks while
+maintaining a false alarm rate of 3.19\%.
+
+Despite these improvements, accurately classifying rare
+attack types and generalizing to future network traffic
+remained challenging. The feature ablation experiments
+also revealed limitations in relying on potentially
+spoofable network attributes. Future work should focus
+on improving minority-class classification, incorporating
+behavior-based features, and evaluating performance on
+independent datasets. Overall, our results demonstrate
+the importance of separating attack detection from
+classification and balancing detection performance with
+the practical cost of false alarms.
 
 \begin{thebibliography}{99}
 \small
