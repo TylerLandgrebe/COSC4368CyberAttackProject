@@ -81,7 +81,7 @@ Intrusion Detection and Attack Classification}
 \begin{abstract}
 % summarize the problem, approach, and key results.
 % max 300 words.
-Intrusion detection systems must identify a small number of attacks within large amounts of benign network traffic while determining the type of attack that occurred. This study examines both detection and attack-type classification using the Kaggle Cybersecurity Threat Detection dataset, which contains 10,000 network records, with attacks accounting for 4\% of the data across nine attack types. We compare a majority-class baseline, logistic regression, an RBF support vector machine, random forest, and XGBoost using stratified data splits, training-only preprocessing, and class weighting. Due to class imbalance, model performance is evaluated using macro-F1, balanced accuracy, attack recall, and false-alarm rate rather than accuracy alone. Among the ten-class models, XGBoost achieved the highest macro-F1 score of 0.306, compared to 0.245 for random forest, correctly classifying the attack type of 30 of 60 test attacks but producing more false alarms (122 versus 77). Separating detection into a binary classification task improved performance. Using a threshold selected to meet a 5\% validation false-alarm limit, XGBoost detected 50 of 60 attacks (83.3\% recall) with a 3.19\% test false-alarm rate. A two-stage approach correctly identified the attack type for 26 of 60 attacks. Adding engineered URL and IPv4 features increased holdout macro-F1 to 0.363, but this improvement did not carry over to a chronological split, where detection recall dropped to 74\%. Removing URL and user-agent features also reduced detection to 33 of 60 attacks. These results suggest that separating detection from attack-type classification and adjusting decision thresholds improve attack detection while controlling false alarms. However, accurately classifying rare attack types and maintaining performance on future network traffic remain challenges.
+Intrusion detection systems must identify a small number of attacks within large amounts of benign network traffic while determining the type of attack that occurred. This study examines both detection and attack-type classification using the Kaggle Cybersecurity Threat Detection dataset, which contains 10,000 network records, with attacks accounting for 4\% of the data across nine attack types. We compare a majority-class baseline, logistic regression, an RBF support vector machine, random forest, and XGBoost using stratified data splits, training-only preprocessing, and class weighting. Due to class imbalance, model performance is evaluated using macro-F1, balanced accuracy, attack recall, and false-alarm rate rather than accuracy alone. Among the ten-class models, XGBoost achieved the highest macro-F1 score of 0.306, compared to 0.245 for random forest, correctly classifying the attack type of 30 of 60 test attacks but producing more false alarms (122 versus 77). Separating detection into a binary classification task improved performance. Using a threshold selected to meet a 5\% validation false-alarm limit, XGBoost detected 50 of 60 attacks (83.3\% recall) with a 3.19\% test false-alarm rate. A two-stage approach correctly identified the attack type for 26 of 60 attacks. Adding engineered URL and IPv4 features increased holdout macro-F1 to 0.363, but this gain did not appear on a chronological split, where detection recall was 74\% (95\% CI 60 to 84\%), within sampling noise of the holdout result. Removing URL and user-agent features also reduced detection to 33 of 60 attacks. These results suggest that separating detection from attack-type classification and adjusting decision thresholds improve attack detection while controlling false alarms. However, accurately classifying rare attack types and maintaining performance on future network traffic remain challenges.
 \end{abstract}
 
 \section{Introduction}
@@ -93,9 +93,10 @@ Machine learning can automate this process, but class imbalance makes it difficu
 
 This project has three objectives. First, we compare logistic regression, an RBF support vector machine, random forest, and XGBoost on detecting and classifying rare attacks. Second, we test whether separating attack detection from attack-type classification, with detection thresholds set by a fixed false-alarm budget, improves on a single ten-class model. Third, we examine which features the models depend on, including raw identifiers, engineered URL and IPv4 features, and user-agent strings, and how well the models generalize to later network traffic.
 
-XGBoost is the strongest single ten-class model, with a macro-F1 of 0.306 compared to 0.245 for random forest. Separating detection from classification helps more: with a 5\% validation false-alarm budget, an XGBoost detector catches 50 of 60 test attacks with a 3.19\% false-alarm rate. Engineered URL and IPv4 features improve holdout results but not on a chronological split, and detection depends heavily on URL and user-agent features.
+XGBoost is the strongest single ten-class model, with a macro-F1 of 0.306 compared to 0.245 for random forest. Separating detection from classification helps more: with a 5\% validation false-alarm budget, an XGBoost detector catches 50 of 60 test attacks with a 3.19\% false-alarm rate. Engineered URL and IPv4 features improve holdout results, but the gain does not appear on a chronological split, and detection depends heavily on URL and user-agent features. With only 50 to 60 attacks per evaluation set, we report confidence intervals and treat small differences as uncertain.
 
 \section{Background}
+\label{sec:background}
 
 Intrusion detection has been studied since Denning's early model, which flagged activity that departed from a user's normal behavior~\cite{denning1987}. Signature-based systems match traffic against rules for known attacks, while anomaly-based systems look for unusual patterns that may indicate new threats. Machine learning is commonly used for anomaly-based detection, with random forest~\cite{breiman2001} and XGBoost~\cite{chen2016} being popular choices for structured network data.
 
@@ -106,6 +107,7 @@ Class imbalance is another major challenge. Axelsson showed that when attacks ar
 Rather than proposing a new algorithm, this study applies existing models with an evaluation that follows these recommendations: imbalance-aware metrics, detection thresholds set by a false-alarm budget, and tests for feature shortcuts and for performance on later traffic.
 
 \section{Data}
+\label{sec:data}
 
 \subsection{Dataset description}
 We used the Cybersecurity Threat Detection Dataset published on Kaggle\footnote{\url{https://www.kaggle.com/datasets/dhrubangtalukdar/cybersecurity-threat-detection-dataset}}. The source file contains 10,000 network-traffic records and 12 columns: timestamp, source and destination IP addresses and ports, protocol, bytes sent and received, user agent, URL, an internal-traffic indicator, a binary label, and an attack-type label. We predict attack type for the multiclass task; the benign category and nine attack categories are the ten classes. The binary experiments derive a benign-versus-attack target from the same attack-type label. The source contains 9,600 benign records (96\%) and 400 attack records (4\%). Attack counts range from 10 C2 records to 108 brute-force records. The 1,500-record holdout reported in our experiments is the 15\% test split, not the size of the full dataset.
@@ -120,9 +122,49 @@ The ten-class target is strongly imbalanced: benign traffic accounts for 96\% of
 
 \subsection{Baseline model}
 
+Because 96\% of the records are benign, we needed a reference that shows how much of a model's accuracy comes from the class distribution alone. The baseline is a scikit-learn \texttt{DummyClassifier} with the most-frequent strategy, which predicts benign for every record. It uses no features and has nothing to tune. A learned model that matches its 96\% accuracy without catching attacks has not learned anything useful, so we judge every later result by macro-F1 and attack recall rather than accuracy.
+
 \subsection{Machine learning models}
 
+We compared four classifiers that separate classes in different ways: logistic regression as a linear model, an RBF support vector machine as a kernel model, a random forest~\cite{breiman2001} as a bagged tree ensemble, and XGBoost~\cite{chen2016} as a boosted tree ensemble. The two tree ensembles are common choices for mixed categorical and numeric network records, as noted in Section~\ref{sec:background}. Logistic regression and the SVM test whether a smoother boundary can do as well on one-hot encoded features. Table~\ref{tab:hyper} lists the settings. Only the XGBoost depth was tuned in the multiclass experiment. Validation macro-F1 was 0.248 at depth 4, 0.355 at depth 6, and 0.344 at depth 8, so we kept depth 6. The other settings were fixed in advance, including the forest depth of 16, so the multiclass forest may be under- or over-tuned relative to XGBoost.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Classifier settings. Unlisted parameters use library defaults.}
+  \label{tab:hyper}
+  \begin{tabular}{ll}
+    \toprule
+    Model & Settings \\
+    \midrule
+    Logistic regression & L2 penalty, $C=1$, 1,000 iterations \\
+    RBF SVM & $C=1$, balanced class weights, one-vs-one \\
+    Random forest & 100 trees, maximum depth 16 \\
+    XGBoost & histogram trees, 150 rounds, learning rate 0.05, \\
+     & minimum child weight 3, depth 6 (from 4, 6, 8) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Ten classes with as few as two to four holdout examples per attack type make a single multiclass model hard to fit and hard to evaluate, so we also trained binary detectors. Detecting first and classifying second is a common design for imbalanced intrusion data.
+% TODO: add a citation for two-stage detect-then-classify designs.
+The binary target marks any non-benign record as an attack. A detector outputs an attack probability, and we turn it into a decision with a threshold chosen on the validation split. For a false-alarm budget of 1\% or 5\%, we take the threshold that maximizes validation recall while keeping the benign false-alarm rate at or below the budget. Ties go to fewer false alarms, then to higher average precision. The threshold is then fixed and applied unchanged to evaluation rows, which is why the evaluation false-alarm rate can exceed the budget.
+
+The first set of detector candidates was a depth-16 forest on the original features, plus a logistic regression and forests of depth 6 and 12 on engineered traffic features. The engineered features treat the destination port as a category, summarize each URL by whether it is present, its length, and its slash count, and add the log ratio of bytes sent to bytes received. They drop the source port and the raw URL. Validation selected the original-feature forest for both budgets. We then compared forests (depths 4, 8, 16) against XGBoost (depths 2, 4, 6) under the same threshold procedure, once with all non-identifier features and once with user agent and URL removed.
+
+Detection alone does not name the attack, so the cascade adds a second stage. The detector acts as a gate. If it flags a record, a specialist trained only on attack rows assigns one of the nine attack types, and otherwise the record is labeled benign. The original training split has 280 attack rows. We chose the specialist on validation from logistic regression ($C=0.1, 1, 10$) and forests (depths 4, 8, 16) by macro-F1 over the nine attack types at the 5\% budget. This picked a depth-8 forest on the original split and a depth-4 forest on the chronological split. The forest and XGBoost gates share the same specialist, so differences between them come from detection alone.
+
+For the feature ablation we fit XGBoost on four feature sets: no identifiers, URL structure, coarse IPv4 features, and both. URL structure keeps the host kind and depth, the path depth, and the shape of the final path segment (numeric, alphabetic, alphanumeric, or other). It discards literal hosts, paths, query strings, and fragments. The IPv4 features keep the first octet and an address scope (global, local, multicast, or other) for the source and destination. Both sets aim to capture structure without letting the model memorize individual values.
+
 \subsection{Training and experimental setup}
+
+Splits and preprocessing follow Section~\ref{sec:data}. Every learned model is a scikit-learn pipeline, so imputation, scaling, and encoding are refit on the training rows each time. We used seed 42 for the splits and for every model with a random component, and we report one run per configuration rather than averages over seeds.
+
+We handle imbalance with inverse-frequency sample weights computed from the training labels of whichever task is being fit: ten classes, benign versus attack, or the nine attack types for the specialist. The SVM instead uses balanced class weights, which serve the same purpose inside its own training routine. We did not oversample. SMOTE~\cite{chawla2002} would have to invent records for attack types that have as few as ten examples in the whole dataset, and any oversampling done before splitting would leak near-copies of training rows into evaluation.
+
+We used one stratified split instead of k-fold cross-validation so that every model, threshold, and specialist is compared on identical rows and the same holdout. With 400 attack records in total, cross-validation would give steadier estimates, and its absence is a limitation. All choices of depth, threshold, and specialist were made on the validation split, and the test split was scored only after those choices were fixed. The original holdout was used for the multiclass comparison and again for the binary and cascade follow-ups, so the later holdout numbers are exploratory. To check transfer to later traffic, we pooled the original training and validation rows, sorted them by timestamp, and used the earliest 70\% for fitting, the next 15\% for validation, and the latest 15\% (1,275 records) for evaluation. Every model and threshold was refit and reselected on that split. Both evaluations come from the same source file, so neither measures performance on independently collected traffic. Because each evaluation set holds only 50 to 60 attacks, we report counts next to rates.
+
+Logistic regression, the SVM, the forest, and the XGBoost models in the reported runs were fit on an NVIDIA RTX 3060, using cuML 26.10 for the first three and XGBoost 3.4.1 with its CUDA backend for the last. Data loading, preprocessing, the baseline, and scoring ran on the CPU. We fingerprint the split files with SHA-256 and check the fingerprints before scoring, so a changed split cannot slip into a reported result. Inference latency includes preprocessing and host-to-device transfer. Batch latency is the median of five predictions over the full evaluation split divided by the number of rows, and single-record latency is the median over 100 sampled records after a warm-up call.
 
 \section{Experiments}
 
@@ -135,6 +177,10 @@ accuracy to give equal importance to all classes.
 For binary detection, we emphasize attack recall,
 precision, and false alarm rate. Inference latency
 was also measured to assess computational efficiency.
+Each evaluation set contains only 50 to 60 attacks, so a
+single count can move several percentage points on a few
+records. We therefore report 95\% Wilson score intervals
+for recall and for the number of correctly typed attacks.
 
 \subsection{Multiclass classification}
 
@@ -151,28 +197,35 @@ However, false alarms increased from 77 to 122.
 The RBF SVM was less practical, incorrectly
 flagging 852 benign records. These trade-offs
 motivated further investigation into binary detection.
+The intervals for XGBoost's 30 correctly typed attacks
+(37.7 to 62.3\%) and the random forest's 17 (18.5 to
+40.8\%) touch, so we treat the macro-F1 ranking as likely
+but not firmly established on 60 attacks.
 
 
 \begin{table}[htbp]
   \centering
+  \small
+  \setlength{\tabcolsep}{4pt}
   \caption{Multiclass classification performance
   on the original holdout set.}
   \label{tab:multiclass}
-  \begin{tabular}{lrrrr}
+  \begin{tabular}{lrrrrr}
     \toprule
-    Model & Accuracy & Macro-F1 & Typed & FA \\
+    Model & Accuracy & Macro-F1 & Typed & Typed 95\% CI & FA \\
     \midrule
-    Baseline & 96.0\% & 0.098 & 0 & 0 \\
-    Logistic regression & 96.4\% & 0.214 & 6 & 0 \\
-    RBF SVM & 40.5\% & 0.160 & 19 & 852 \\
-    Random forest & 92.0\% & 0.245 & 17 & 77 \\
-    XGBoost & 89.9\% & \textbf{0.306} & 30 & 122 \\
+    Baseline & 96.0\% & 0.098 & 0 & [0.0, 6.0] & 0 \\
+    Logistic regression & 96.4\% & 0.214 & 6 & [4.7, 20.1] & 0 \\
+    RBF SVM & 40.5\% & 0.160 & 19 & [21.3, 44.2] & 852 \\
+    Random forest & 92.0\% & 0.245 & 17 & [18.5, 40.8] & 77 \\
+    XGBoost & 89.9\% & \textbf{0.306} & 30 & [37.7, 62.3] & 122 \\
     \bottomrule
   \end{tabular}
 
   \smallskip
-  \small{Typed: attacks correctly classified out of 60.
-  FA: false alarms among 1,440 benign records.}
+  \small{Typed: attacks correctly classified out of 60;
+  the interval is in percent of attacks. FA: false alarms
+  among 1,440 benign records.}
 \end{table}
 
 \subsection{Per-class performance}
@@ -198,10 +251,15 @@ addressing the practical cost of false alarms
 As shown in Table~\ref{tab:binary}, at the 5\%
 validation budget, binary XGBoost detected 50 of
 60 attacks with 46 false alarms, achieving 83.3\%
-recall and a 3.19\% false alarm rate. Compared with
-the multiclass random forest, recall improved by
-30 percentage points while false alarms decreased
-by approximately 40\%.
+recall (95\% CI 72.0 to 90.7\%) and a 3.19\% false alarm
+rate (2.4 to 4.2\%). Compared with the multiclass random
+forest, recall improved by 30 percentage points while
+false alarms decreased by approximately 40\%. XGBoost's
+interval lies above the multiclass forest's (40.9 to
+65.4\%), so this gain is larger than sampling noise. The
+binary random forest's interval (52.4 to 75.8\%) overlaps
+XGBoost's slightly, so the gap between those two gates
+is suggestive rather than settled.
 
 The XGBoost-based cascade correctly identified
 26 attack types out of 60, compared with 20 for
@@ -210,19 +268,22 @@ the random forest cascade. Separating detection from identification improved att
 
 \begin{table}[htbp]
   \centering
+  \small
+  \setlength{\tabcolsep}{4pt}
   \caption{Binary detection performance on the
   original holdout set. Budgets were selected
-  using validation data.}
+  using validation data. The interval is a 95\%
+  Wilson interval for recall, in percent.}
   \label{tab:binary}
-  \begin{tabular}{lrrrr}
+  \begin{tabular}{lrrrrr}
     \toprule
-    Model & Budget & Recall & FA rate & Caught \\
+    Model & Budget & Recall & Recall 95\% CI & FA rate & Caught \\
     \midrule
-    Multiclass RF & -- & 53.3\% & 5.35\% & 32/60 \\
-    Binary RF & 1\% & 30.0\% & 0.90\% & 18/60 \\
-    Binary RF & 5\% & 65.0\% & 4.79\% & 39/60 \\
-    XGBoost & 1\% & 61.7\% & 0.97\% & 37/60 \\
-    XGBoost & 5\% & \textbf{83.3\%} & 3.19\% & 50/60 \\
+    Multiclass RF & -- & 53.3\% & [40.9, 65.4] & 5.35\% & 32/60 \\
+    Binary RF & 1\% & 30.0\% & [19.9, 42.5] & 0.90\% & 18/60 \\
+    Binary RF & 5\% & 65.0\% & [52.4, 75.8] & 4.79\% & 39/60 \\
+    XGBoost & 1\% & 61.7\% & [49.0, 72.9] & 0.97\% & 37/60 \\
+    XGBoost & 5\% & \textbf{83.3\%} & [72.0, 90.7] & 3.19\% & 50/60 \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -284,8 +345,10 @@ Chronological evaluation helps address temporal
 bias in security datasets \citep{pendlebury2019}.
 On the chronological split of 1,275 records,
 XGBoost's attack recall decreased from 83.3\% to
-74\%, while its false alarm rate increased from
-3.19\% to 4.98\%.
+74\% (37 of 50 attacks; 95\% CI 60.4 to 84.1\%), while
+its false alarm rate increased from 3.19\% to 4.98\%.
+The two recall intervals overlap, so the data show a
+lower point estimate rather than a confirmed drop.
 
 The limited number of rare attack samples and
 reuse of the original holdout during development
