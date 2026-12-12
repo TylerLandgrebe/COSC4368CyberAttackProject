@@ -231,7 +231,7 @@ Dropping URL and user agent together cut binary XGBoost detection from 50 to 33 
 
 \begin{figure}[!htbp]
   \centering
-  \includegraphics[width=0.62\linewidth]{results/final/ablation_macro_f1_intervals.pdf}
+  \includegraphics[width=0.62\linewidth]{ablation_macro_f1_intervals.pdf}
   \caption{Direct XGBoost feature ablation. Points show macro-F1 and bars show 95\% stratified bootstrap intervals.}
   \label{fig:ablation}
 \end{figure}
@@ -243,12 +243,17 @@ Chronological evaluation addresses temporal bias \citep{pendlebury2019}. On the 
 
 Few rare-attack samples and reuse of the holdout limit reliability. The forest used a fixed depth while XGBoost's depth was tuned, which may favor XGBoost, and we used one split and one seed rather than cross-validation. Alzghoul et al.~\citep{alzghoul2026} describe the records as simulated, and both evaluations use the same file, so results describe this dataset only.
 
+Additional experimental results, per-class metrics,
+confusion matrices, and implementation details are
+provided in the supplementary material.
+
 \section{Conclusion}
 
 This study evaluated machine learning approaches for detecting and classifying cyberattacks in imbalanced network traffic. XGBoost achieved the strongest multiclass performance, with a macro-F1 score of 0.306, although its lead over random forest is not statistically clear. Separating attack detection from attack-type classification reduced false alarms, allowing the binary XGBoost model to identify 83.3\% of attacks while maintaining a false alarm rate of 3.19\% (46 false alarms, against 122 for the ten-class model). It did not improve typing: the cascade identified 26 of 60 attacks correctly, against 30 for the direct model.
 
 Despite these improvements, accurately classifying rare attack types and generalizing to future network traffic remained challenging, and the ablations showed a reliance on potentially spoofable network attributes. Future work should improve minority-class classification, incorporate behavior-based features, and evaluate on independent datasets. Code is available at \url{https://github.com/TylerLandgrebe/COSC4368CyberAttackProject}.
 
+\clearpage
 \begin{thebibliography}{99}
 \footnotesize
 \setlength{\itemsep}{0pt}
@@ -298,7 +303,6 @@ M.~Alzghoul, M.~Baklizi, M.~Alkhazaleh, and O.~Qtaish. Evaluation protocol matte
 \end{thebibliography}
 
 \end{document}
-
 
 
 
